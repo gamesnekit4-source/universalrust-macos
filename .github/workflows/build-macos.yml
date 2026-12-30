@@ -9,19 +9,9 @@ permissions:
   contents: write
 
 jobs:
-  build-macos:
+  build-and-release:
     runs-on: macos-15
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - app: anirust
-            dmg: AniRust-macOS.dmg
-          - app: serialrust
-            dmg: SerialRust-macOS.dmg
-          - app: readrust
-            dmg: ReadRust-macOS.dmg
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,39 +21,32 @@ jobs:
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
 
-      - name: Cache Cargo registry & targets
-        uses: Swatinem/rust-cache@v2
+      - name: Cache Cargo registry & shared target
+        uses: actions/cache@v4
         with:
-          workspaces: ${{ matrix.app }}
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target-shared
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
 
-      - name: Build ${{ matrix.dmg }} (Universal arm64 + x86_64, Low-RAM macOS profile)
+      - name: Build AniRust, SerialRust & ReadRust Universal DMGs
         run: |
           chmod +x scripts/build-macos-dmg.sh
-          bash scripts/build-macos-dmg.sh universal "${{ matrix.app }}"
+          bash scripts/build-macos-dmg.sh universal all
 
-      - name: Upload ${{ matrix.dmg }} artifact
+      - name: Upload DMG Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: dmg-${{ matrix.app }}
-          path: dist/${{ matrix.dmg }}
-
-  publish:
-    needs: build-macos
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download all built macOS DMGs
-        uses: actions/download-artifact@v4
-        with:
-          pattern: dmg-*
-          merge-multiple: true
-          path: dist
-
-      - name: Generate SHA256SUMS.txt
-        run: |
-          cd dist
-          sha256sum AniRust-macOS.dmg SerialRust-macOS.dmg ReadRust-macOS.dmg > SHA256SUMS.txt
-          ls -lh
-          cat SHA256SUMS.txt
+          name: UniversalRust-macOS-DMGs
+          path: |
+            dist/AniRust-macOS.dmg
+            dist/SerialRust-macOS.dmg
+            dist/ReadRust-macOS.dmg
+            dist/SHA256SUMS.txt
 
       - name: Publish macOS DMGs to GitHub Release (latest)
         uses: softprops/action-gh-release@v2

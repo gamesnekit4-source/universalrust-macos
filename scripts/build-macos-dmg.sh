@@ -53,17 +53,18 @@ build_app() {
 
   pushd "$crate_dir" >/dev/null
   export MACOSX_DEPLOYMENT_TARGET="12.0"
+  export CARGO_TARGET_DIR="$ROOT_DIR/target-shared"
 
   if [ "$MODE" = "universal" ]; then
     cargo build --profile macos --target aarch64-apple-darwin
     cargo build --profile macos --target x86_64-apple-darwin
     lipo -create \
-      "target/aarch64-apple-darwin/macos/$bin_name" \
-      "target/x86_64-apple-darwin/macos/$bin_name" \
+      "$CARGO_TARGET_DIR/aarch64-apple-darwin/macos/$bin_name" \
+      "$CARGO_TARGET_DIR/x86_64-apple-darwin/macos/$bin_name" \
       -output "$macos_dir/$bin_name"
   else
     cargo build --profile macos
-    cp "target/macos/$bin_name" "$macos_dir/$bin_name"
+    cp "$CARGO_TARGET_DIR/macos/$bin_name" "$macos_dir/$bin_name"
   fi
   chmod +x "$macos_dir/$bin_name"
   popd >/dev/null
