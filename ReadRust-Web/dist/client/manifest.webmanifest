@@ -1,0 +1,15 @@
+{
+  "name": "ReadRust — Манга, Ранобэ и Книги",
+  "short_name": "ReadRust",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#141416",
+  "theme_color": "#141416",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

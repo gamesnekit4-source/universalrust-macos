@@ -1,0 +1,9 @@
+﻿/dist/
+/.dmg-stage/
+/DMG/
+build-and-download-dmg.ps1
+build-and-download-dmg.cmd
+anirust/target/
+serialrust/target/
+readrust/target/
+.DS_Store

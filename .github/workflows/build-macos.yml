@@ -1,0 +1,63 @@
+name: Build UniversalRust macOS DMGs
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust (Apple Silicon + Intel Universal)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Cache Cargo registry & targets
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            anirust
+            serialrust
+            readrust
+
+      - name: Build Universal .app bundles and compressed .dmg installers
+        run: |
+          chmod +x scripts/build-macos-dmg.sh
+          bash scripts/build-macos-dmg.sh universal
+
+      - name: Upload DMG Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: UniversalRust-macOS-DMGs
+          path: |
+            dist/AniRust-macOS.dmg
+            dist/SerialRust-macOS.dmg
+            dist/ReadRust-macOS.dmg
+            dist/SHA256SUMS.txt
+
+      - name: Publish macOS DMGs to GitHub Release (latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: macos-latest
+          name: UniversalRust for macOS (Apple Silicon + Intel Universal)
+          make_latest: true
+          body: |
+            Универсальные сборки **AniRust**, **SerialRust** и **ReadRust** для **macOS 12+ (Apple Silicon M1/M2/M3/M4 и Intel)**.
+
+            - Максимальная оптимизация ОЗУ под macOS (`opt-level = "z"`, `lto = "fat"`, `panic = "abort"`, системный WKWebView без Chromium/Electron, 2-поточный Tokio runtime, компактный кеш).
+            - Кнопка скрытия верхней панели (`Скрыть` / клавиша `H`) во время просмотра и чтения.
+            - Нативный Discord Rich Presence (Unix IPC), меню macOS (`Cmd+C/V/Q`), LaunchAgents автозапуск и системный трей.
+          files: |
+            dist/AniRust-macOS.dmg
+            dist/SerialRust-macOS.dmg
+            dist/ReadRust-macOS.dmg
+            dist/SHA256SUMS.txt
