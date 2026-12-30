@@ -8,6 +8,7 @@ rm -rf "$DIST_DIR" "$STAGE_DIR"
 mkdir -p "$DIST_DIR" "$STAGE_DIR"
 
 MODE="${1:-universal}" # "universal" (arm64 + x86_64) or "native"
+TARGET_APP="${2:-all}" # "all", "anirust", "serialrust", or "readrust"
 
 make_icns() {
   local src_png="$1"
@@ -16,16 +17,16 @@ make_icns() {
   rm -rf "$iconset"
   mkdir -p "$iconset"
 
-  sips -z 16 16     "$src_png" --out "$iconset/icon_16x16.png" >/dev/null
-  sips -z 32 32     "$src_png" --out "$iconset/icon_16x16@2x.png" >/dev/null
-  sips -z 32 32     "$src_png" --out "$iconset/icon_32x32.png" >/dev/null
-  sips -z 64 64     "$src_png" --out "$iconset/icon_32x32@2x.png" >/dev/null
-  sips -z 128 128   "$src_png" --out "$iconset/icon_128x128.png" >/dev/null
-  sips -z 256 256   "$src_png" --out "$iconset/icon_128x128@2x.png" >/dev/null
-  sips -z 256 256   "$src_png" --out "$iconset/icon_256x256.png" >/dev/null
-  sips -z 512 512   "$src_png" --out "$iconset/icon_256x256@2x.png" >/dev/null
-  sips -z 512 512   "$src_png" --out "$iconset/icon_512x512.png" >/dev/null
-  sips -z 1024 1024 "$src_png" --out "$iconset/icon_512x512@2x.png" >/dev/null
+  sips -s format png -z 16 16     "$src_png" --out "$iconset/icon_16x16.png" >/dev/null
+  sips -s format png -z 32 32     "$src_png" --out "$iconset/icon_16x16@2x.png" >/dev/null
+  sips -s format png -z 32 32     "$src_png" --out "$iconset/icon_32x32.png" >/dev/null
+  sips -s format png -z 64 64     "$src_png" --out "$iconset/icon_32x32@2x.png" >/dev/null
+  sips -s format png -z 128 128   "$src_png" --out "$iconset/icon_128x128.png" >/dev/null
+  sips -s format png -z 256 256   "$src_png" --out "$iconset/icon_128x128@2x.png" >/dev/null
+  sips -s format png -z 256 256   "$src_png" --out "$iconset/icon_256x256.png" >/dev/null
+  sips -s format png -z 512 512   "$src_png" --out "$iconset/icon_256x256@2x.png" >/dev/null
+  sips -s format png -z 512 512   "$src_png" --out "$iconset/icon_512x512.png" >/dev/null
+  sips -s format png -z 1024 1024 "$src_png" --out "$iconset/icon_512x512@2x.png" >/dev/null
 
   iconutil -c icns "$iconset" -o "$out_icns"
   rm -rf "$iconset"
@@ -140,20 +141,35 @@ PLIST
 TXT
 
   local out_dmg="$DIST_DIR/${app_name}-macOS.dmg"
-  hdiutil create \
+  local attempt=1
+  until hdiutil create \
     -volname "${app_name}" \
     -srcfolder "$dmg_root" \
     -ov \
     -format UDZO \
     -imagekey zlib-level=9 \
-    "$out_dmg"
+    "$out_dmg"; do
+    if [ "$attempt" -ge 3 ]; then
+      echo "ERROR: hdiutil create failed after 3 attempts for $app_name"
+      exit 1
+    fi
+    attempt=$((attempt + 1))
+    echo "Retrying hdiutil create (attempt $attempt)..."
+    sleep 3
+  done
 
   echo "==> Built: $out_dmg ($(du -h "$out_dmg" | cut -f1))"
 }
 
-build_app "anirust"    "anirust"    "AniRust"    "com.universalrust.anirust"    "2.1.0" "public.app-category.entertainment"
-build_app "serialrust" "serialrust" "SerialRust" "com.universalrust.serialrust" "2.1.0" "public.app-category.entertainment"
-build_app "readrust"   "readrust"   "ReadRust"   "com.universalrust.readrust"   "1.1.0" "public.app-category.books"
+if [ "$TARGET_APP" = "all" ] || [ "$TARGET_APP" = "anirust" ]; then
+  build_app "anirust"    "anirust"    "AniRust"    "com.universalrust.anirust"    "2.1.0" "public.app-category.entertainment"
+fi
+if [ "$TARGET_APP" = "all" ] || [ "$TARGET_APP" = "serialrust" ]; then
+  build_app "serialrust" "serialrust" "SerialRust" "com.universalrust.serialrust" "2.1.0" "public.app-category.entertainment"
+fi
+if [ "$TARGET_APP" = "all" ] || [ "$TARGET_APP" = "readrust" ]; then
+  build_app "readrust"   "readrust"   "ReadRust"   "com.universalrust.readrust"   "1.1.0" "public.app-category.books"
+fi
 
 (cd "$DIST_DIR" && shasum -a 256 *.dmg > SHA256SUMS.txt)
 ls -lh "$DIST_DIR"
